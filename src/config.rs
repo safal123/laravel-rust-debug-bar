@@ -1,0 +1,39 @@
+use laravel::config::{Config, Section};
+
+#[derive(Debug, Clone, Section)]
+pub struct DebugbarConfig {
+    /// Turn the debugbar on or off. Left unset, it follows `APP_DEBUG` in the `local` environment.
+    #[env("DEBUGBAR_ENABLED")]
+    pub enabled: Option<bool>,
+
+    /// How many recent requests to keep for the request history.
+    #[env("DEBUGBAR_MAX_REQUESTS", default = 100)]
+    pub max_requests: usize,
+
+    /// Queries slower than this many milliseconds are highlighted.
+    #[env("DEBUGBAR_SLOW_QUERY_MS", default = 100)]
+    pub slow_query_ms: u64,
+
+    /// Path prefixes the debugbar ignores, in addition to its own routes and assets.
+    #[env("DEBUGBAR_EXCEPT", separator = ",")]
+    pub except: Vec<String>,
+}
+
+impl DebugbarConfig {
+    pub fn is_enabled(config: &Config) -> bool {
+        let app = &config.app;
+
+        if app.env.is_production() {
+            return false;
+        }
+
+        config
+            .section::<Self>()
+            .enabled
+            .unwrap_or(app.debug && app.env.is_local())
+    }
+
+    pub fn is_forced_on(config: &Config) -> bool {
+        config.section::<Self>().enabled == Some(true)
+    }
+}

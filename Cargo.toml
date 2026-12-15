@@ -1,0 +1,17 @@
+[package]
+name = "laravel-debugbar"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "A debugbar for Laravel for Rust: queries, cache, timeline, logs, and more for each request in local development."
+license = "MIT"
+include = ["src/**", "public/**", "Cargo.toml", "README.md"]
+
+[dependencies]
+laravel-rust = { version = "0.3", default-features = false }
+serde = { version = "1", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
