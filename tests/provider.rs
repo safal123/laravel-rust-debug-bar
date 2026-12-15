@@ -18,6 +18,10 @@ fn in_environment(environment: Environment, debug: bool) -> ApplicationBuilder {
     })
 }
 
+fn create() -> Application {
+    configure().create()
+}
+
 fn local_debug() -> Application {
     in_environment(Environment::Local, true).create()
 }
@@ -54,7 +58,7 @@ async fn it_is_off_by_default_without_debug_mode() {
     assert!(!DebugbarConfig::is_enabled(&laravel::config()));
 }
 
-#[laravel::test]
+#[laravel::test(app = create)]
 async fn it_is_off_by_default_in_tests() {
     assert!(!DebugbarConfig::is_enabled(&laravel::config()));
 }
