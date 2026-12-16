@@ -3,7 +3,7 @@ mod common;
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
 use laravel::view::Html;
-use laravel_debugbar::InjectDebugbar;
+use laravel_rust_debug_bar::InjectDebugbar;
 
 const PAGE: &str = "<!DOCTYPE html><html><head><title>Orders</title></head><body><h1>Orders</h1></body></html>";
 

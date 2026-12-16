@@ -2,7 +2,7 @@
 
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use laravel_debugbar::{Collector, DebugbarConfig, DebugbarServiceProvider, Store};
+use laravel_rust_debug_bar::{Collector, DebugbarConfig, DebugbarServiceProvider, Store};
 use tracing::dispatcher::DefaultGuard;
 use tracing_subscriber::Registry;
 use tracing_subscriber::layer::SubscriberExt;

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use laravel::cache;
 use laravel::testing::prelude::*;
-use laravel_debugbar::{DebugbarConfig, SpanKind, Store};
+use laravel_rust_debug_bar::{DebugbarConfig, SpanKind, Store};
 use tracing::dispatcher::DefaultGuard;
 use tracing::{Instrument, Span, field};
 

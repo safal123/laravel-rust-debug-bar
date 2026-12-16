@@ -2,7 +2,7 @@ mod common;
 
 use laravel::cache;
 use laravel::testing::prelude::*;
-use laravel_debugbar::{DebugbarConfig, Store};
+use laravel_rust_debug_bar::{DebugbarConfig, Store};
 use tracing::dispatcher::DefaultGuard;
 
 fn create() -> Application {

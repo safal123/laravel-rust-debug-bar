@@ -15,10 +15,10 @@ It reads the tracing spans Laravel for Rust already emits, so your application n
 
 ## Installation
 
-Add the crate to your application. While the package lives beside your application, point Cargo at its path:
+Add the crate to your application:
 
 ```shell
-cargo add --path packages/laravel-debugbar
+cargo add laravel-rust-debug-bar
 ```
 
 Then register its service provider in `src/app.rs`:
@@ -26,7 +26,7 @@ Then register its service provider in `src/app.rs`:
 ```rust
 Application::configure()
     .with_providers(|providers| {
-        providers.add(laravel_debugbar::DebugbarServiceProvider);
+        providers.add(laravel_rust_debug_bar::DebugbarServiceProvider);
     })
 ```
 
@@ -64,7 +64,7 @@ Every setting has an environment variable:
 You can also change any setting in code. Your application's `with_config` runs after the package's defaults are loaded, so it wins:
 
 ```rust
-use laravel_debugbar::DebugbarConfig;
+use laravel_rust_debug_bar::DebugbarConfig;
 
 Application::configure()
     .with_config(|config, _| {
@@ -77,7 +77,7 @@ Application::configure()
 The bar is added by the `InjectDebugbar` middleware, which also links redirects to the page they lead to. To keep recording requests (for example, to read them from the [JSON endpoints](#json-endpoints)) but never add the bar to pages, remove the middleware:
 
 ```rust
-use laravel_debugbar::InjectDebugbar;
+use laravel_rust_debug_bar::InjectDebugbar;
 
 Application::configure()
     .with_middleware(|middleware, _| {

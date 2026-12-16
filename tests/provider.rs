@@ -4,7 +4,7 @@ use common::configure;
 use laravel::config::app::Environment;
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use laravel_debugbar::{DebugbarConfig, Store};
+use laravel_rust_debug_bar::{DebugbarConfig, Store};
 
 fn in_environment(environment: Environment, debug: bool) -> ApplicationBuilder {
     configure().with_config(move |config, _| {
