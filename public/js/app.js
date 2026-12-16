@@ -22,6 +22,12 @@ export function mount({ requestId, redirectedFrom, endpoint, stylesheet, ignore 
 
     void debugbar.track(pageRequest(requestId, redirectedFrom));
     watchRequests(ignoredPaths, (request) => debugbar.track(request));
+    document.addEventListener('inertia:navigate', (event) => {
+        const { url } = event.detail.page;
+
+        // Inertia can announce the page before the request's load event reaches the history...
+        setTimeout(() => debugbar.navigated(url));
+    });
     closeMenusFromOutside(debugbar);
 }
 
@@ -97,6 +103,12 @@ function createDebugbar(container, endpoint) {
 
         /** Add a request to the history, and show it when following the latest one. */
         async track(request) {
+            if (request.kind === 'prefetch' && request.path === awaitingPrefetch) {
+                awaitingPrefetch = null;
+                request.kind = 'inertia';
+                request.prefetched = true;
+            }
+
             addRedirects(request);
             debugbar.requests.unshift(request);
             debugbar.requests.splice(MAX_HISTORY);
@@ -140,7 +152,38 @@ function createDebugbar(container, endpoint) {
                 void debugbar.select(request);
             }
         },
+
+        /**
+         * Inertia showed the page at `url`. A page it already had (prefetched, or reached with the
+         * back button) is shown without a request of its own, so the request that fetched it is
+         * the one to show.
+         */
+        navigated(url) {
+            const target = new URL(url, location.href);
+            const path = target.pathname + target.search;
+            const request = debugbar.requests.find((known) => known.kind !== 'redirect' && known.path === path);
+
+            awaitingPrefetch = null;
+            if (!request) {
+                // Clicked while the prefetch is still on its way: it becomes the visit when it lands.
+                awaitingPrefetch = path;
+                return;
+            }
+
+            if (request === latest()) {
+                return;
+            }
+
+            debugbar.requests.splice(debugbar.requests.indexOf(request), 1);
+            if (request.kind === 'prefetch') {
+                request.kind = 'inertia';
+                request.prefetched = true;
+            }
+            void debugbar.track(request);
+        },
     };
+
+    let awaitingPrefetch = null;
 
     function latest() {
         return debugbar.requests.find((request) => request.kind !== 'prefetch' && request.kind !== 'redirect');

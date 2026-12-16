@@ -106,7 +106,7 @@ While the panel is open, the request history and theme buttons move to the top-r
 | HTTP, Mail, Jobs | Outgoing HTTP calls, mail rendered and sent, and jobs that ran during the request. |
 | Logs | Log lines written during the request, with their level, target, and fields. |
 
-**The request history** lists every request the page has made since it loaded: the page itself, Inertia visits, AJAX calls, Inertia prefetches, and form submissions. A form submission answers with a redirect, so it is listed as a **Redirect** just before the page it led to; pick it to see the queries that saved the form. The bar switches to each new request as it arrives. Pick an earlier request to look at it, and following pauses until you choose **Follow the latest**. Prefetches are listed but never switched to, since you may never open the page they fetched.
+**The request history** lists every request the page has made since it loaded: the page itself, Inertia visits, AJAX calls, Inertia prefetches, and form submissions. A form submission answers with a redirect, so it is listed as a **Redirect** just before the page it led to; pick it to see the queries that saved the form. The bar switches to each new request as it arrives. Pick an earlier request to look at it, and following pauses until you choose **Follow the latest**. Prefetches are listed but not switched to, since you may never open the page they fetched. When Inertia does show a page it already has, a prefetched one or one reached with the back button, it sends no request, so the bar switches to the request that fetched that page.
 
 The panel's open state, active tab, height, and theme are remembered in your browser between page loads.
 
