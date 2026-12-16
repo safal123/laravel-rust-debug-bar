@@ -1,25 +1,16 @@
+mod common;
+
+use common::configure;
 use laravel::config::app::Environment;
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use laravel_debugbar::{DebugbarConfig, DebugbarServiceProvider};
-
-fn configure() -> ApplicationBuilder {
-    Application::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_providers(|providers| {
-            providers.add(DebugbarServiceProvider);
-        })
-}
+use laravel_debugbar::{DebugbarConfig, Store};
 
 fn in_environment(environment: Environment, debug: bool) -> ApplicationBuilder {
     configure().with_config(move |config, _| {
         config.app.env = environment.clone();
         config.app.debug = debug;
     })
-}
-
-fn create() -> Application {
-    configure().create()
 }
 
 fn local_debug() -> Application {
@@ -31,11 +22,21 @@ fn local_without_debug() -> Application {
 }
 
 fn forced_on() -> Application {
-    configure().with_env("DEBUGBAR_ENABLED", "true").create()
+    common::enabled().create()
 }
 
 fn production_debug() -> Application {
     in_environment(Environment::Production, true).create()
+}
+
+fn configured_in_the_application() -> Application {
+    configure()
+        .with_config(|config, _| {
+            let debugbar = config.section_mut::<DebugbarConfig>();
+            debugbar.enabled = Some(true);
+            debugbar.except.push("/admin".into());
+        })
+        .create()
 }
 
 fn customized() -> Application {
@@ -58,7 +59,7 @@ async fn it_is_off_by_default_without_debug_mode() {
     assert!(!DebugbarConfig::is_enabled(&laravel::config()));
 }
 
-#[laravel::test(app = create)]
+#[laravel::test(app = common::create)]
 async fn it_is_off_by_default_in_tests() {
     assert!(!DebugbarConfig::is_enabled(&laravel::config()));
 }
@@ -94,4 +95,19 @@ async fn it_reads_its_settings_from_the_environment() {
     assert_eq!(config.max_requests, 25);
     assert_eq!(config.slow_query_ms, 250);
     assert_eq!(config.except, ["/telescope", "/horizon"]);
+}
+
+#[laravel::test(app = local_debug)]
+async fn enabling_it_registers_the_request_store(app: Application) {
+    let store = app.resolve::<Store>().await;
+
+    assert!(store.is_empty());
+}
+
+#[laravel::test(app = configured_in_the_application)]
+async fn an_application_can_configure_it_in_code(app: Application) {
+    app.resolve::<Store>().await;
+
+    let config = laravel::config();
+    assert!(config.section::<DebugbarConfig>().ignores("/admin/users"));
 }

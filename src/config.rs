@@ -36,4 +36,21 @@ impl DebugbarConfig {
     pub fn is_forced_on(config: &Config) -> bool {
         config.section::<Self>().enabled == Some(true)
     }
+
+    /// Whether the debugbar leaves requests to `path` alone.
+    pub fn ignores(&self, path: &str) -> bool {
+        self.ignored_paths().any(|prefix| path.starts_with(prefix))
+    }
+
+    /// The path prefixes the debugbar leaves alone: its own routes and assets, and the prefixes in
+    /// `DEBUGBAR_EXCEPT`.
+    pub fn ignored_paths(&self) -> impl Iterator<Item = &str> {
+        OWN_PATHS
+            .iter()
+            .copied()
+            .chain(self.except.iter().map(String::as_str))
+            .filter(|prefix| !prefix.is_empty())
+    }
 }
+
+const OWN_PATHS: [&str; 2] = ["/_debugbar", "/vendor/debugbar"];

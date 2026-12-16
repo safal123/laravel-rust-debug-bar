@@ -1,0 +1,170 @@
+mod common;
+
+use laravel::foundation::ApplicationBuilder;
+use laravel::testing::prelude::*;
+use laravel::view::Html;
+use laravel_debugbar::InjectDebugbar;
+
+const PAGE: &str = "<!DOCTYPE html><html><head><title>Orders</title></head><body><h1>Orders</h1></body></html>";
+
+fn with_pages(builder: ApplicationBuilder) -> ApplicationBuilder {
+    builder.with_routing(|routing, _| {
+        routing.routes(|route| {
+            route.get("/orders", async || Html::raw(PAGE));
+            route.get("/shouting", async || {
+                Html::raw("<HTML><BODY><H1>Orders</H1></BODY></HTML>")
+            });
+            route.get("/quoted", async || {
+                Html::raw("<html><body><script>const end = '</body>';</script><p>Done</p></body></html>")
+            });
+            route.get("/fragment", async || Html::raw("<li>Order 7</li>"));
+            route.get("/orders.json", async || Json(json!({ "orders": [] })));
+        });
+    })
+}
+
+fn create() -> Application {
+    with_pages(common::enabled()).create()
+}
+
+fn excluding_orders() -> Application {
+    with_pages(common::enabled().with_env("DEBUGBAR_EXCEPT", "/orders")).create()
+}
+
+fn excluding_health_checks() -> Application {
+    with_pages(common::enabled().with_env("DEBUGBAR_EXCEPT", "/up,/metrics")).create()
+}
+
+fn without_the_middleware() -> Application {
+    with_pages(common::enabled())
+        .with_middleware(|middleware, _| {
+            middleware.remove::<InjectDebugbar>();
+        })
+        .create()
+}
+
+fn disabled() -> Application {
+    with_pages(common::configure()).create()
+}
+
+#[laravel::test(app = create)]
+async fn it_adds_the_debugbar_to_the_end_of_html_pages(app: Application) {
+    let response = app.get("/orders").await;
+    let id = response.header("x-request-id").expect("a request ID").to_string();
+
+    response
+        .assert_ok()
+        .assert_see_in_order(&[
+            "<h1>Orders</h1>",
+            "<script type=\"module\" src=\"",
+            "/vendor/debugbar/debugbar.js?id=",
+            &format!("data-request-id=\"{id}\""),
+            "/_debugbar/requests",
+            "/vendor/debugbar/debugbar.css?id=",
+            "data-ignore=\"/_debugbar,/vendor/debugbar\"",
+            "</script></body></html>",
+        ])
+        .assert_dont_see("<link");
+}
+
+#[laravel::test(app = create)]
+async fn the_page_keeps_a_correct_length(app: Application) {
+    let response = app.get("/orders").await;
+    let body = response.text();
+
+    if let Some(length) = response.header("content-length") {
+        assert_eq!(length.to_string(), body.len().to_string());
+    }
+    assert!(body.len() > PAGE.len());
+}
+
+#[laravel::test(app = create)]
+async fn it_finds_the_closing_body_tag_in_any_case(app: Application) {
+    app.get("/shouting")
+        .await
+        .assert_see_in_order(&["<H1>Orders</H1>", "data-debugbar", "</BODY>"]);
+}
+
+#[laravel::test(app = create)]
+async fn it_adds_the_debugbar_before_the_last_closing_body_tag(app: Application) {
+    app.get("/quoted").await.assert_see_in_order(&[
+        "const end = '</body>';",
+        "<p>Done</p>",
+        "data-debugbar",
+        "</body></html>",
+    ]);
+}
+
+#[laravel::test(app = create)]
+async fn inertia_visits_are_left_alone(app: Application) {
+    app.get("/orders")
+        .header("x-inertia", "true")
+        .await
+        .assert_ok()
+        .assert_dont_see("data-debugbar");
+}
+
+#[laravel::test(app = create)]
+async fn fragments_and_json_are_left_alone(app: Application) {
+    app.get("/fragment").await.assert_ok().assert_dont_see("data-debugbar");
+    app.get("/orders.json")
+        .await
+        .assert_ok()
+        .assert_json(json!({ "orders": [] }));
+}
+
+#[laravel::test(app = excluding_orders)]
+async fn excluded_paths_are_left_alone(app: Application) {
+    app.get("/orders").await.assert_ok().assert_dont_see("data-debugbar");
+}
+
+#[laravel::test(app = excluding_health_checks)]
+async fn the_page_learns_which_requests_to_skip(app: Application) {
+    app.get("/orders")
+        .await
+        .assert_ok()
+        .assert_see("data-ignore=\"/_debugbar,/vendor/debugbar,/up,/metrics\"");
+}
+
+#[laravel::test(app = without_the_middleware)]
+async fn an_application_may_remove_the_middleware(app: Application) {
+    app.get("/orders").await.assert_ok().assert_dont_see("data-debugbar");
+}
+
+#[laravel::test(app = disabled)]
+async fn nothing_is_added_when_the_debugbar_is_off(app: Application) {
+    app.get("/orders").await.assert_ok().assert_dont_see("data-debugbar");
+    app.get("/vendor/debugbar/debugbar.js").await.assert_not_found();
+}
+
+#[laravel::test(app = create)]
+async fn it_serves_its_assets(app: Application) {
+    app.get("/vendor/debugbar/debugbar.js")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "javascript")
+        .assert_see("data-debugbar");
+    app.get("/vendor/debugbar/debugbar.css")
+        .await
+        .assert_ok()
+        .assert_header_contains("content-type", "text/css");
+}
+
+#[laravel::test(app = create)]
+async fn it_serves_the_modules_the_script_imports(app: Application) {
+    for module in ["js/app.js", "js/panel.js", "js/tabs/timeline.js"] {
+        app.get(format!("/vendor/debugbar/{module}"))
+            .await
+            .assert_ok()
+            .assert_header_contains("content-type", "javascript");
+    }
+}
+
+#[laravel::test(app = create)]
+async fn imported_modules_are_revalidated_rather_than_cached_for_good(app: Application) {
+    app.get("/vendor/debugbar/js/app.js")
+        .await
+        .assert_ok()
+        .assert_header("cache-control", "no-cache")
+        .assert_header_present("etag");
+}
