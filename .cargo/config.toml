@@ -1,0 +1,5 @@
+[env]
+# The tests record through thread-local tracing subscribers (`set_default`). tracing caches
+# whether anyone wants a span for the whole process, so a test without a recorder that reaches a
+# span while another test is installing one can leave it unrecorded. Run one at a time to avoid that.
+RUST_TEST_THREADS = "1"
