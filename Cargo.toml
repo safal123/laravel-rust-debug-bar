@@ -6,6 +6,9 @@ rust-version = "1.99"
 description = "A debugbar for Laravel for Rust: queries, cache, timeline, logs, and more for each request in local development."
 license = "MIT"
 readme = "README.md"
+repository = "https://github.com/safal123/laravel-rust-debug-bar"
+keywords = ["laravel", "debugbar", "profiler", "inertia", "debugging"]
+categories = ["development-tools::debugging", "development-tools::profiling", "web-programming"]
 include = ["src/**", "public/**", "Cargo.toml", "README.md", "LICENSE"]
 
 [dependencies]

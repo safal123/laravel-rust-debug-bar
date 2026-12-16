@@ -147,10 +147,9 @@ The debugbar shows SQL, cache keys, log messages and their fields, and the URLs 
 
 ## Developing the package
 
-Run the package's tests from its own directory:
+Run the package's tests:
 
 ```shell
-cd packages/laravel-debugbar
 cargo test
 cargo clippy --all-targets
 ```
