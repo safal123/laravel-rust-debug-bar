@@ -36,19 +36,28 @@ That's all. Start your application with `laravel serve` (or `cargo run -- serve`
 
 ## When it is on
 
-You don't need to turn the debugbar off before deploying: it is on only where it is safe by default.
+**You don't have to do anything.** The debugbar turns itself on while you develop and stays off everywhere else, so it's safe to deploy with the package installed.
 
-| Environment | `APP_DEBUG` | `DEBUGBAR_ENABLED` | Debugbar |
-| --- | --- | --- | --- |
-| `local` | `true` | not set | **On** |
-| `local` | `false` | not set | Off |
-| `testing`, `staging`, … | any | not set | Off |
-| anything but `production` | any | `true` | **On** |
-| any | any | `false` | Off |
-| `production` | any | not set or `false` | Off |
-| `production` | any | `true` | **The application refuses to start** |
+It decides from two settings your `.env` already has:
 
-When it is off, the provider registers nothing at all: no routes, no middleware, no assets, and no tracing layer.
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+```
+
+- **On** when `APP_ENV` is `local` and `APP_DEBUG` is `true`: your machine, as a new application is set up.
+- **Off** everywhere else, such as on staging or production, or locally with `APP_DEBUG=false`.
+
+To decide yourself, set `DEBUGBAR_ENABLED` in `.env`:
+
+```dotenv
+DEBUGBAR_ENABLED=false   # never show it, even locally
+DEBUGBAR_ENABLED=true    # show it on a non-production server, such as a private staging box
+```
+
+It can never run in production. With `APP_ENV=production` it is always off, and setting `DEBUGBAR_ENABLED=true` there stops the application from starting, so the mistake can't go unnoticed.
+
+When the debugbar is off, it adds nothing to your application: no routes, no middleware, and no overhead.
 
 ## Configuration
 
