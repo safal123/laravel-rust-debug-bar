@@ -24,6 +24,8 @@
     --warning: #fbb315;
     --serious: #f18a59;
     --critical: #dc3c3d;
+    --repeated: light-dark(rgba(241, 138, 89, 0.08), rgba(241, 138, 89, 0.1));
+    --repeated-hover: light-dark(rgba(241, 138, 89, 0.14), rgba(241, 138, 89, 0.16));
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
     position: fixed;
@@ -457,6 +459,15 @@ tr:hover td {
     background: var(--hover);
 }
 
+/* A query that ran more than once: a likely N+1. */
+tr.repeated td {
+    background: var(--repeated);
+}
+
+tr.repeated:hover td {
+    background: var(--repeated-hover);
+}
+
 .number {
     text-align: right;
     white-space: nowrap;
@@ -479,6 +490,63 @@ tr:hover td {
 
 .sql .keyword {
     font-weight: 700;
+}
+
+.source {
+    margin-top: 2px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-2);
+    word-break: break-all;
+}
+
+.source::before {
+    content: '↳ ';
+}
+
+.list-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 14px 0 6px;
+}
+
+.list-header .section-title {
+    margin: 0;
+}
+
+.segmented {
+    display: inline-flex;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.segmented button {
+    padding: 2px 8px;
+    color: var(--ink-2);
+    cursor: pointer;
+}
+
+.segmented button + button {
+    border-left: 1px solid var(--border);
+}
+
+.segmented button:hover {
+    background: var(--hover);
+}
+
+.segmented button[aria-pressed='true'] {
+    color: var(--ink);
+    background: var(--selected);
+}
+
+.segmented .count {
+    margin-left: 5px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
 }
 
 .flags {

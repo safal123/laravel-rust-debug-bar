@@ -14,6 +14,10 @@ pub struct DebugbarConfig {
     #[env("DEBUGBAR_SLOW_QUERY_MS", default = 100)]
     pub slow_query_ms: u64,
 
+    /// Record the file and line in the application that ran each query.
+    #[env("DEBUGBAR_QUERY_SOURCES", default = true)]
+    pub query_sources: bool,
+
     /// Path prefixes the debugbar ignores, in addition to its own routes and assets.
     #[env("DEBUGBAR_EXCEPT", separator = ",")]
     pub except: Vec<String>,

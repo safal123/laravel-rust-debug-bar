@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use laravel::cache;
 use laravel::testing::prelude::*;
-use laravel_rust_debug_bar::{DebugbarConfig, SpanKind, Store};
+use laravel_rust_debug_bar::{DebugbarConfig, Source, SpanKind, Store};
 use tracing::dispatcher::DefaultGuard;
 use tracing::{Instrument, Span, field};
 
@@ -13,6 +13,7 @@ fn collect() -> (Store, DefaultGuard) {
         enabled: Some(true),
         max_requests: 10,
         slow_query_ms: 10,
+        query_sources: true,
         except: vec!["/health-check".to_owned()],
     };
     let store = Store::new(config.max_requests);
@@ -92,6 +93,58 @@ fn it_records_queries_and_flags_duplicates_and_slow_ones() {
     assert_eq!(profile.summary.duplicate_queries, 2);
     assert_eq!(profile.summary.slow_queries, 1);
     assert!(profile.summary.query_ms >= 15.0);
+}
+
+#[test]
+fn it_records_where_in_the_application_each_query_ran() {
+    let (store, _guard) = collect();
+    let mut lines = Vec::new();
+
+    request("req-1", "/posts").in_scope(|| {
+        for _ in 0..2 {
+            #[rustfmt::skip]
+            let (span, line) = (tracing::debug_span!(target: "laravel::db", "db_query", db.query.text = "select * from users where id = ?"), line!());
+            lines.push(line);
+            drop(span);
+        }
+        #[rustfmt::skip]
+        let (span, line) = (tracing::debug_span!(target: "laravel::db", "db_query", db.query.text = "select * from users where id = ?"), line!());
+        lines.push(line);
+        drop(span);
+    });
+
+    let profile = store.find("req-1").expect("the request was recorded");
+    let at = |line| {
+        Some(Source {
+            file: "tests/collector.rs".to_owned(),
+            line,
+        })
+    };
+    assert_eq!(profile.queries[0].source, at(lines[0]));
+    assert_eq!(profile.queries[1].source, at(lines[1]));
+    assert_eq!(profile.queries[2].source, at(lines[2]));
+    assert_eq!(
+        profile.duplicate_queries[0].sources,
+        vec![at(lines[0]).unwrap(), at(lines[2]).unwrap()],
+    );
+}
+
+#[test]
+fn query_sources_can_be_turned_off() {
+    let config = DebugbarConfig {
+        enabled: Some(true),
+        max_requests: 10,
+        slow_query_ms: 100,
+        query_sources: false,
+        except: Vec::new(),
+    };
+    let store = Store::new(config.max_requests);
+    let _guard = common::record_into(&store, &config);
+
+    request("req-1", "/posts").in_scope(|| query("select * from posts", "posts").in_scope(|| ()));
+
+    let profile = store.find("req-1").expect("the request was recorded");
+    assert_eq!(profile.queries[0].source, None);
 }
 
 #[laravel::test(app = common::create)]
@@ -287,6 +340,7 @@ fn the_store_keeps_only_the_most_recent_requests() {
         enabled: Some(true),
         max_requests: 2,
         slow_query_ms: 100,
+        query_sources: true,
         except: Vec::new(),
     };
     let store = Store::new(config.max_requests);

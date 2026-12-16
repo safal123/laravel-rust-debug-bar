@@ -9,7 +9,8 @@ const SQL_KEYWORDS =
  * A table from column definitions (`{ label, class, cell(row, index) }`), or `emptyMessage`
  * when there are no rows. Tables are the readable twin of every visual in the debugbar.
  */
-export function table(columns, rows, emptyMessage) {
+/** `rowClass(row)` gives a row's class, such as one that highlights it. */
+export function table(columns, rows, emptyMessage, { rowClass } = {}) {
     if (rows.length === 0) {
         return emptyState(emptyMessage);
     }
@@ -28,7 +29,7 @@ export function table(columns, rows, emptyMessage) {
             ...rows.map((row, index) =>
                 h(
                     'tr',
-                    {},
+                    { class: rowClass?.(row) ?? '' },
                     ...columns.map((column) => h('td', { class: column.class ?? '' }, column.cell(row, index))),
                 ),
             ),

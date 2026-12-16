@@ -8,6 +8,7 @@ mod config;
 mod middleware;
 mod profile;
 pub mod requests;
+mod source;
 mod store;
 
 use laravel::config::{Config, Env};
@@ -21,6 +22,7 @@ pub use profile::{
     CacheOperation, DuplicateQuery, HttpCall, Job, LogEntry, Mail, Profile, Query, RedisCommand, SpanKind, Summary,
     TimelineSpan,
 };
+pub use source::Source;
 pub use store::Store;
 
 pub struct DebugbarServiceProvider;

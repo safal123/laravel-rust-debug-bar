@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
+use crate::source::Source;
+
 /// Everything the debugbar recorded about one HTTP request.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Profile {
@@ -76,6 +78,8 @@ pub struct Query {
     pub duration_ms: f64,
     pub slow: bool,
     pub failed: bool,
+    /// Where in the application the query ran, when that can be told.
+    pub source: Option<Source>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -83,6 +87,8 @@ pub struct DuplicateQuery {
     pub sql: String,
     pub count: usize,
     pub total_ms: f64,
+    /// Every place in the application that ran it, in the order they first did.
+    pub sources: Vec<Source>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -191,23 +197,35 @@ impl Profile {
 }
 
 fn duplicates(queries: &[Query]) -> Vec<DuplicateQuery> {
-    let mut groups: HashMap<&str, (usize, f64, usize)> = HashMap::new();
+    let mut groups: HashMap<&str, (usize, DuplicateQuery)> = HashMap::new();
 
     for (position, query) in queries.iter().enumerate() {
-        let group = groups.entry(query.sql.as_str()).or_insert((0, 0.0, position));
-        group.0 += 1;
-        group.1 += query.duration_ms;
+        let (_, group) = groups.entry(query.sql.as_str()).or_insert_with(|| {
+            let group = DuplicateQuery {
+                sql: query.sql.clone(),
+                count: 0,
+                total_ms: 0.0,
+                sources: Vec::new(),
+            };
+            (position, group)
+        });
+        group.count += 1;
+        group.total_ms += query.duration_ms;
+        if let Some(source) = &query.source
+            && !group.sources.contains(source)
+        {
+            group.sources.push(source.clone());
+        }
     }
 
-    let mut duplicates: Vec<_> = groups.into_iter().filter(|(_, (count, _, _))| *count > 1).collect();
-    duplicates.sort_by_key(|(_, (count, _, first))| (std::cmp::Reverse(*count), *first));
+    let mut duplicates: Vec<_> = groups.into_values().filter(|(_, group)| group.count > 1).collect();
+    duplicates.sort_by_key(|(first, group)| (std::cmp::Reverse(group.count), *first));
 
     duplicates
         .into_iter()
-        .map(|(sql, (count, total_ms, _))| DuplicateQuery {
-            sql: sql.to_owned(),
-            count,
-            total_ms: round(total_ms),
+        .map(|(_, group)| DuplicateQuery {
+            total_ms: round(group.total_ms),
+            ..group
         })
         .collect()
 }

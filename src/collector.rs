@@ -14,6 +14,7 @@ use crate::DebugbarConfig;
 use crate::profile::{
     CacheOperation, HttpCall, Job, LogEntry, Mail, Profile, Query, RedisCommand, SpanKind, TimelineSpan, round,
 };
+use crate::source::{self, Source};
 use crate::store::Store;
 
 const REQUEST_TARGET: &str = "laravel::request";
@@ -28,6 +29,12 @@ pub struct Collector {
 
 impl Collector {
     pub fn new(store: Store, config: &DebugbarConfig) -> Self {
+        if config.query_sources {
+            // The first lookup loads the binary's debug info, which takes a while; do it now,
+            // rather than during the first request.
+            std::thread::spawn(source::caller);
+        }
+
         Self {
             store,
             config: config.clone(),
@@ -57,6 +64,9 @@ struct Recording {
 
 struct Started(Instant);
 
+/// Where in the application a query span was opened.
+struct Caller(Option<Source>);
+
 impl<S> Layer<S> for Collector
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
@@ -74,7 +84,12 @@ where
             return;
         }
 
+        let caller = (self.config.query_sources && is_query(span.metadata())).then(source::caller);
+
         let mut extensions = span.extensions_mut();
+        if let Some(caller) = caller {
+            extensions.insert(Caller(caller));
+        }
         extensions.insert(Started(Instant::now()));
         extensions.insert(fields);
     }
@@ -127,12 +142,13 @@ where
         }
 
         let ended = Instant::now();
-        let (started, fields) = {
+        let (started, fields, caller) = {
             let mut extensions = span.extensions_mut();
             let Some(Started(started)) = extensions.remove::<Started>() else {
                 return;
             };
-            (started, extensions.remove::<Fields>().unwrap_or_default())
+            let caller = extensions.remove::<Caller>().and_then(|Caller(source)| source);
+            (started, extensions.remove::<Fields>().unwrap_or_default(), caller)
         };
         let Some(request) = span.scope().from_root().next() else {
             return;
@@ -146,16 +162,18 @@ where
         let timing = Timing {
             start_ms: elapsed_ms(recording.started, started),
             duration_ms: elapsed_ms(started, ended),
+            caller,
         };
 
         self.record_span(&mut recording.profile, span.metadata(), fields, timing, depth);
     }
 }
 
-#[derive(Clone, Copy)]
+/// When a span ran, and for a query, where in the application.
 struct Timing {
     start_ms: f64,
     duration_ms: f64,
+    caller: Option<Source>,
 }
 
 impl Collector {
@@ -216,7 +234,11 @@ impl Collector {
             return;
         }
 
-        let Timing { start_ms, duration_ms } = timing;
+        let Timing {
+            start_ms,
+            duration_ms,
+            caller,
+        } = timing;
         let failed = fields.get("otel.status_code") == Some("error");
         let label = fields.get("otel.name").unwrap_or(metadata.name()).to_owned();
 
@@ -231,6 +253,7 @@ impl Collector {
                     duration_ms,
                     slow: duration_ms >= self.config.slow_query_ms as f64,
                     failed,
+                    source: caller,
                 });
                 SpanKind::Query
             }
@@ -368,4 +391,8 @@ impl Visit for Fields {
     fn record_bool(&mut self, field: &Field, value: bool) {
         self.0.insert(field.name(), value.to_string());
     }
+}
+
+fn is_query(metadata: &Metadata<'_>) -> bool {
+    metadata.target() == "laravel::db" && metadata.name() == "db_query"
 }

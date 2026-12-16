@@ -59,6 +59,7 @@ Every setting has an environment variable:
 | `DEBUGBAR_ENABLED` | not set | Turn the debugbar on or off. Not set, it follows `APP_DEBUG` in the `local` environment. |
 | `DEBUGBAR_MAX_REQUESTS` | `100` | How many recent requests to keep. Older ones are dropped. |
 | `DEBUGBAR_SLOW_QUERY_MS` | `100` | Queries that take at least this many milliseconds are flagged as slow. |
+| `DEBUGBAR_QUERY_SOURCES` | `true` | Show the file and line in your application that ran each query. Turn it off to skip the lookup. |
 | `DEBUGBAR_EXCEPT` | none | Comma-separated path prefixes to leave alone, such as `/up,/metrics`. Matching requests are neither recorded nor given a bar. |
 
 You can also change any setting in code. Your application's `with_config` runs after the package's defaults are loaded, so it wins:
@@ -101,7 +102,7 @@ While the panel is open, the request history and theme buttons move to the top-r
 | --- | --- |
 | Request | Method, path, route, status, duration, start time, request ID, a link to the raw JSON, and a summary of everything below. |
 | Timeline | Every traced span as a waterfall: queries in blue, cache and Redis in orange, HTTP calls, mail, and jobs in green, and everything else in gray. Each row also names its kind, so color is never the only cue. Hover or focus a bar for its start time and duration. |
-| Queries | Each query with its table, start time, and duration. Repeated queries are grouped at the top as possible N+1 problems, and slow, failed, and repeated queries are flagged. |
+| Queries | Each query with its table, start time, duration, and the file and line in your application that ran it. Repeated queries are grouped at the top as possible N+1 problems, with every place that ran them, and get a light highlight in the list; **Repeated only** narrows the list to them. Slow, failed, and repeated queries are flagged. |
 | Cache, Redis | Each operation with its key, store, and whether it hit or missed. |
 | HTTP, Mail, Jobs | Outgoing HTTP calls, mail rendered and sent, and jobs that ran during the request. |
 | Logs | Log lines written during the request, with their level, target, and fields. |
@@ -141,6 +142,7 @@ The debugbar shows SQL, cache keys, log messages and their fields, and the URLs 
 ## Limitations
 
 - **SQL without values.** Queries show `?` placeholders where their bound values go, because Laravel for Rust records queries without them.
+- **Query sources need debug info.** The file and line come from the call stack when the query starts, so they need a build with debug info, as `cargo build` and `laravel serve` make by default. The first lookup after the server starts loads that debug info, which takes a moment; after that, each takes a few microseconds. Queries the framework runs on its own, such as loading the session, have no source in your code. A query run from a `macro_rules!` macro in your application shows the line inside the macro.
 - **Requests made before the bar starts.** The bar starts once the page has loaded, so an Inertia request fired while the page is starting (such as one for deferred props) is not in the history.
 - **Work in other processes.** Jobs sent to a queue worker run in that worker, not in the request, so they don't appear.
 - **One process.** Profiles are kept in the memory of the process that served the request. That suits `laravel serve`; behind several processes, the bar may ask the wrong one for a profile.
