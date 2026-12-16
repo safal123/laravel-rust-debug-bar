@@ -1,5 +1,7 @@
 # Laravel Debugbar for Rust
 
+[![CI](https://github.com/safal123/laravel-rust-debug-bar/actions/workflows/ci.yml/badge.svg)](https://github.com/safal123/laravel-rust-debug-bar/actions/workflows/ci.yml)
+
 A debugbar for [Laravel for Rust](https://laravel.com/rust) applications. While you develop locally, it adds a bar to the bottom of every page that shows what the request did: its database queries, cache and Redis operations, outgoing HTTP calls, mail, jobs, logs, and a timeline of all of it. It follows Inertia visits and AJAX requests too, without reloading the page.
 
 It reads the tracing spans Laravel for Rust already emits, so your application needs no changes beyond installing the package.
