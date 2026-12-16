@@ -2,7 +2,7 @@ import { profileUrl } from '../api.js';
 import { statusFlag } from '../components.js';
 import { h } from '../dom.js';
 import { formatMs, plural } from '../format.js';
-import { REQUEST_KINDS } from '../history.js';
+import { REQUEST_KINDS, requestLine } from '../history.js';
 
 export function request(debugbar) {
     const { profile, endpoint, current } = debugbar;
@@ -21,7 +21,7 @@ export function request(debugbar) {
         h(
             'dl',
             { class: 'details' },
-            detail('Request', `${profile.method} ${profile.path}`),
+            detail('Request', requestLine(current)),
             detail('Type', REQUEST_KINDS[current.kind]),
             detail('Route', profile.route ?? '—'),
             detail('Status', statusFlag(profile.status)),

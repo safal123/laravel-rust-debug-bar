@@ -19,6 +19,7 @@ fn with_pages(builder: ApplicationBuilder) -> ApplicationBuilder {
             });
             route.get("/fragment", async || Html::raw("<li>Order 7</li>"));
             route.get("/orders.json", async || Json(json!({ "orders": [] })));
+            route.post("/orders", async || Redirect::to("/orders"));
         });
     })
 }
@@ -167,4 +168,61 @@ async fn imported_modules_are_revalidated_rather_than_cached_for_good(app: Appli
         .assert_ok()
         .assert_header("cache-control", "no-cache")
         .assert_header_present("etag");
+}
+
+#[laravel::test(app = create)]
+async fn a_redirect_remembers_which_request_answered_with_it(app: Application) {
+    let response = app.post("/orders").await;
+    let id = response.header("x-request-id").expect("a request ID").to_string();
+
+    response
+        .assert_redirect_to("/orders")
+        .assert_cookie("laravel_debugbar_redirect", &id);
+}
+
+#[laravel::test(app = create)]
+async fn the_page_after_a_redirect_learns_which_requests_led_to_it(app: Application) {
+    app.get("/orders")
+        .cookie("laravel_debugbar_redirect", "first.second")
+        .await
+        .assert_ok()
+        .assert_header("x-debugbar-redirected-from", "first,second")
+        .assert_see("data-redirected-from=\"first,second\"")
+        .assert_cookie_expired("laravel_debugbar_redirect");
+}
+
+#[laravel::test(app = create)]
+async fn an_inertia_visit_after_a_redirect_learns_it_too(app: Application) {
+    app.get("/orders.json")
+        .header("x-inertia", "true")
+        .cookie("laravel_debugbar_redirect", "first")
+        .await
+        .assert_ok()
+        .assert_header("x-debugbar-redirected-from", "first")
+        .assert_dont_see("data-debugbar");
+}
+
+#[laravel::test(app = create)]
+async fn redirects_in_a_row_are_all_remembered(app: Application) {
+    let response = app.post("/orders").cookie("laravel_debugbar_redirect", "first").await;
+    let id = response.header("x-request-id").expect("a request ID").to_string();
+
+    response.assert_cookie("laravel_debugbar_redirect", &format!("first.{id}"));
+}
+
+#[laravel::test(app = create)]
+async fn a_tampered_redirect_cookie_is_ignored(app: Application) {
+    app.get("/orders.json")
+        .cookie("laravel_debugbar_redirect", "<script>.ok-1.")
+        .await
+        .assert_header("x-debugbar-redirected-from", "ok-1");
+}
+
+#[laravel::test(app = create)]
+async fn the_debugbars_own_requests_leave_the_redirect_for_the_page(app: Application) {
+    app.get("/vendor/debugbar/debugbar.js")
+        .cookie("laravel_debugbar_redirect", "first")
+        .await
+        .assert_ok()
+        .assert_header_missing("x-debugbar-redirected-from");
 }

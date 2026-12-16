@@ -1,6 +1,8 @@
 use laravel::axum::body::{Body, HttpBody, to_bytes};
 use laravel::axum::http::{self, StatusCode};
+use laravel::cookie::Cookie;
 use laravel::http::{Middleware, Next, Request, Response, header};
+use laravel::time::ToSpan;
 use laravel::url;
 
 use crate::DebugbarConfig;
@@ -8,10 +10,20 @@ use crate::DebugbarConfig;
 /// Pages larger than this are sent as they are, without the debugbar.
 const MAX_PAGE_BYTES: u64 = 8 * 1024 * 1024;
 
-/// Adds the debugbar's script to the end of every full HTML page.
+/// Carries the IDs of requests that answered with a redirect to the request that follows it.
+const REDIRECT_COOKIE: &str = "laravel_debugbar_redirect";
+
+/// The header that tells the page which requests redirected to this one.
+const REDIRECTED_FROM_HEADER: &str = "x-debugbar-redirected-from";
+
+/// A chain longer than this is a redirect loop; only its latest requests are kept.
+const MAX_REDIRECTS: usize = 5;
+
+/// Adds the debugbar's script to the end of every full HTML page, and links redirects to the
+/// request they led to so the debugbar can show a form submission along with the page after it.
 ///
 /// Inertia visits after the first page load, JSON, redirects, fragments without a `</body>`, and
-/// streamed or compressed responses pass through untouched. Applications may remove it with
+/// streamed or compressed responses get no script. Applications may remove it with
 /// `middleware.remove::<InjectDebugbar>()`.
 pub struct InjectDebugbar {
     config: DebugbarConfig,
@@ -21,26 +33,64 @@ impl InjectDebugbar {
     pub fn new(config: &DebugbarConfig) -> Self {
         Self { config: config.clone() }
     }
-
-    fn request_id(&self, request: &Request) -> Option<String> {
-        if request.header("x-inertia").is_some() || self.config.ignores(request.path()) {
-            return None;
-        }
-
-        request.id().map(str::to_owned)
-    }
 }
 
 impl Middleware for InjectDebugbar {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
-        let id = self.request_id(&request);
+        if self.config.ignores(request.path()) {
+            return Ok(next.run(request).await);
+        }
+
+        let Some(id) = request.id().map(str::to_owned) else {
+            return Ok(next.run(request).await);
+        };
+        let is_inertia = request.header("x-inertia").is_some();
+        let mut redirects = redirected_from(&request);
         let response = next.run(request).await;
 
-        match id {
-            Some(id) if is_full_page(&response) => inject(response, &script_tag(&id, &self.config)).await,
-            _ => Ok(response),
+        if response.status().is_redirection() {
+            redirects.push(id);
+            return Ok(response.with_cookie(redirect_cookie(&redirects)));
         }
+
+        let response = if redirects.is_empty() {
+            response
+        } else {
+            response
+                .with_header(REDIRECTED_FROM_HEADER, redirects.join(","))
+                .without_cookie(Cookie::new(REDIRECT_COOKIE, "").path("/"))
+        };
+
+        if is_inertia || !is_full_page(&response) {
+            return Ok(response);
+        }
+
+        inject(response, &script_tag(&id, &redirects, &self.config)).await
     }
+}
+
+// The cookie comes back from the browser, so only well-formed request IDs are trusted...
+fn redirected_from(request: &Request) -> Vec<String> {
+    let Some(cookie) = request.cookie(REDIRECT_COOKIE) else {
+        return Vec::new();
+    };
+    let ids: Vec<String> = cookie
+        .split('.')
+        .filter(|id| is_request_id(id))
+        .map(str::to_owned)
+        .collect();
+
+    ids[ids.len().saturating_sub(MAX_REDIRECTS - 1)..].to_vec()
+}
+
+fn is_request_id(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+fn redirect_cookie(redirects: &[String]) -> Cookie {
+    Cookie::new(REDIRECT_COOKIE, redirects.join("."))
+        .path("/")
+        .max_age(1.minutes())
 }
 
 fn is_full_page(response: &Response) -> bool {
@@ -96,11 +146,12 @@ async fn inject(response: Response, tag: &str) -> laravel::Result<Response> {
 
 // The stylesheet loads inside the bar's shadow root, so it and the page can't restyle each other.
 // The ignored paths let the page skip the same Inertia and AJAX requests the server doesn't record...
-fn script_tag(id: &str, config: &DebugbarConfig) -> String {
+fn script_tag(id: &str, redirects: &[String], config: &DebugbarConfig) -> String {
     format!(
-        r#"<script type="module" src="{script}" data-debugbar data-request-id="{id}" data-endpoint="{endpoint}" data-stylesheet="{stylesheet}" data-ignore="{ignore}"></script>"#,
+        r#"<script type="module" src="{script}" data-debugbar data-request-id="{id}" data-redirected-from="{redirects}" data-endpoint="{endpoint}" data-stylesheet="{stylesheet}" data-ignore="{ignore}"></script>"#,
         script = escape(&url::vendor_asset("debugbar", "debugbar.js")),
         id = escape(id),
+        redirects = escape(&redirects.join(",")),
         endpoint = escape(&url::to("/_debugbar/requests")),
         stylesheet = escape(&url::vendor_asset("debugbar", "debugbar.css")),
         ignore = escape(&config.ignored_paths().collect::<Vec<_>>().join(",")),

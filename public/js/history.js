@@ -7,10 +7,32 @@ export const REQUEST_KINDS = {
     inertia: 'Inertia visit',
     ajax: 'AJAX',
     prefetch: 'Prefetch',
+    redirect: 'Redirect',
 };
 
-export function pageRequest(id) {
-    return entry({ id, kind: 'page', method: 'GET', path: location.pathname + location.search, status: null });
+/** The request that loaded the page, and the IDs of any requests that redirected to it. */
+export function pageRequest(id, redirectedFrom = '') {
+    return entry({
+        id,
+        kind: 'page',
+        method: 'GET',
+        path: location.pathname + location.search,
+        status: null,
+        redirectedFrom: idsFrom(redirectedFrom),
+    });
+}
+
+/** A request that answered with a redirect, such as a form submission; its profile fills in the rest. */
+export function redirectRequest(id) {
+    return entry({ id, kind: 'redirect', method: null, path: null, status: null, redirectedFrom: [] });
+}
+
+/** The method and path to show for a request, with the query string the browser sent. */
+export function requestLine(request) {
+    const method = request.profile?.method ?? request.method ?? '';
+    const path = request.path ?? request.profile?.path ?? '…';
+
+    return `${method} ${path}`.trim();
 }
 
 /**
@@ -34,7 +56,7 @@ export function watchRequests(ignoredPaths, onRequest) {
     watchXhr(report);
 }
 
-function describe({ url, method, headers, id, status, redirected }, ignoredPaths) {
+function describe({ url, method, headers, id, status, redirected, redirectedFrom }, ignoredPaths) {
     if (!id) {
         return null;
     }
@@ -51,7 +73,12 @@ function describe({ url, method, headers, id, status, redirected }, ignoredPaths
         method: redirected ? 'GET' : method.toUpperCase(),
         path: target.pathname + target.search,
         status,
+        redirectedFrom: idsFrom(redirectedFrom),
     });
+}
+
+function idsFrom(header) {
+    return (header ?? '').split(',').filter(Boolean);
 }
 
 function kindOf(headers) {
@@ -78,6 +105,7 @@ function watchFetch(report) {
             method: init?.method ?? request?.method ?? 'GET',
             headers: new Headers(init?.headers ?? request?.headers),
             id: response.headers.get('x-request-id'),
+            redirectedFrom: response.headers.get('x-debugbar-redirected-from'),
             status: response.status,
             redirected: response.redirected,
         });
@@ -121,6 +149,7 @@ function watchXhr(report) {
                         ...request,
                         url,
                         id: this.getResponseHeader('x-request-id'),
+                        redirectedFrom: this.getResponseHeader('x-debugbar-redirected-from'),
                         status: this.status,
                         redirected: url !== request.url,
                     });

@@ -3,7 +3,7 @@
 import { statusFlag } from './components.js';
 import { h } from './dom.js';
 import { formatMs, plural } from './format.js';
-import { REQUEST_KINDS } from './history.js';
+import { REQUEST_KINDS, requestLine } from './history.js';
 
 /** `placement` is where the list opens: 'above' the bar, or 'below' the panel's tab row. */
 export function historyMenu(debugbar, placement) {
@@ -72,10 +72,7 @@ function list(debugbar, placement) {
                             onclick: () => debugbar.select(request),
                         },
                         h('span', { class: 'history-kind muted', text: REQUEST_KINDS[request.kind] }),
-                        h('span', {
-                            class: 'history-path',
-                            text: `${request.profile?.method ?? request.method} ${request.profile?.path ?? request.path}`,
-                        }),
+                        h('span', { class: 'history-path', text: requestLine(request) }),
                         statusFlag(request.profile?.status ?? request.status),
                         h('span', {
                             class: 'history-time number muted',

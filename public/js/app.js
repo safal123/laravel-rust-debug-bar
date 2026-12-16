@@ -3,13 +3,13 @@
 import { fetchProfile } from './api.js';
 import { bar, pill } from './bar.js';
 import { h } from './dom.js';
-import { pageRequest, watchRequests } from './history.js';
+import { pageRequest, redirectRequest, watchRequests } from './history.js';
 import { panel } from './panel.js';
 import { BAR_HEIGHT, loadState, saveState } from './state.js';
 
 const MAX_HISTORY = 50;
 
-export function mount({ requestId, endpoint, stylesheet, ignore = '' }) {
+export function mount({ requestId, redirectedFrom, endpoint, stylesheet, ignore = '' }) {
     const host = h('div', { id: 'laravel-debugbar' });
     const root = host.attachShadow({ mode: 'open' });
     const container = h('div', { class: 'debugbar' });
@@ -20,7 +20,7 @@ export function mount({ requestId, endpoint, stylesheet, ignore = '' }) {
     const debugbar = createDebugbar(container, endpoint);
     const ignoredPaths = ignore.split(',').filter(Boolean);
 
-    void debugbar.track(pageRequest(requestId));
+    void debugbar.track(pageRequest(requestId, redirectedFrom));
     watchRequests(ignoredPaths, (request) => debugbar.track(request));
     closeMenusFromOutside(debugbar);
 }
@@ -97,6 +97,7 @@ function createDebugbar(container, endpoint) {
 
         /** Add a request to the history, and show it when following the latest one. */
         async track(request) {
+            addRedirects(request);
             debugbar.requests.unshift(request);
             debugbar.requests.splice(MAX_HISTORY);
 
@@ -142,7 +143,20 @@ function createDebugbar(container, endpoint) {
     };
 
     function latest() {
-        return debugbar.requests.find((request) => request.kind !== 'prefetch');
+        return debugbar.requests.find((request) => request.kind !== 'prefetch' && request.kind !== 'redirect');
+    }
+
+    // A form submission answers with a redirect, so it reaches the page only through the request after it...
+    function addRedirects(request) {
+        for (const id of request.redirectedFrom) {
+            if (debugbar.requests.some((known) => known.id === id)) {
+                continue;
+            }
+
+            const redirect = redirectRequest(id);
+            debugbar.requests.unshift(redirect);
+            void load(redirect).then(() => debugbar.render());
+        }
     }
 
     function load(request) {

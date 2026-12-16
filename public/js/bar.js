@@ -3,7 +3,7 @@
 import { flag, statusFlag } from './components.js';
 import { h } from './dom.js';
 import { formatMs, plural } from './format.js';
-import { REQUEST_KINDS } from './history.js';
+import { REQUEST_KINDS, requestLine } from './history.js';
 import { historyMenu } from './history-menu.js';
 import { themeControl } from './theme.js';
 
@@ -75,7 +75,7 @@ function stats(debugbar) {
         stat(
             'request',
             debugbar.current.kind !== 'page' && label(REQUEST_KINDS[debugbar.current.kind]),
-            h('span', { class: 'stat-value request-line', text: `${profile.method} ${profile.path}` }),
+            h('span', { class: 'stat-value request-line', text: requestLine(debugbar.current) }),
             statusFlag(profile.status),
         ),
         stat('timeline', value(formatMs(profile.duration_ms))),
@@ -114,7 +114,7 @@ function pending({ current, error }) {
     return h(
         'span',
         { class: 'stat' },
-        current && h('span', { class: 'stat-value request-line', text: `${current.method} ${current.path}` }),
+        current && h('span', { class: 'stat-value request-line', text: requestLine(current) }),
         h('span', { class: 'muted', text: error ?? 'Loading…' }),
     );
 }

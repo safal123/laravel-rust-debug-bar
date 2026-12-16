@@ -74,7 +74,7 @@ Application::configure()
 
 ### Keeping the bar off a page
 
-The bar is added by the `InjectDebugbar` middleware. To keep recording requests (for example, to read them from the [JSON endpoints](#json-endpoints)) but never add the bar to pages, remove the middleware:
+The bar is added by the `InjectDebugbar` middleware, which also links redirects to the page they lead to. To keep recording requests (for example, to read them from the [JSON endpoints](#json-endpoints)) but never add the bar to pages, remove the middleware:
 
 ```rust
 use laravel_debugbar::InjectDebugbar;
@@ -106,7 +106,7 @@ While the panel is open, the request history and theme buttons move to the top-r
 | HTTP, Mail, Jobs | Outgoing HTTP calls, mail rendered and sent, and jobs that ran during the request. |
 | Logs | Log lines written during the request, with their level, target, and fields. |
 
-**The request history** lists every request the page has made since it loaded: the page itself, Inertia visits, form submissions, AJAX calls, and Inertia prefetches. The bar switches to each new request as it arrives. Pick an earlier request to look at it, and following pauses until you choose **Follow the latest**. Prefetches are listed but never switched to, since you may never open the page they fetched.
+**The request history** lists every request the page has made since it loaded: the page itself, Inertia visits, AJAX calls, Inertia prefetches, and form submissions. A form submission answers with a redirect, so it is listed as a **Redirect** just before the page it led to; pick it to see the queries that saved the form. The bar switches to each new request as it arrives. Pick an earlier request to look at it, and following pauses until you choose **Follow the latest**. Prefetches are listed but never switched to, since you may never open the page they fetched.
 
 The panel's open state, active tab, height, and theme are remembered in your browser between page loads.
 
@@ -116,6 +116,7 @@ The panel's open state, active tab, height, and theme are remembered in your bro
 2. **Storing.** When the request finishes, its profile is kept in memory under its request ID, the same ID Laravel sends in the `X-Request-Id` response header. Only the most recent `DEBUGBAR_MAX_REQUESTS` are kept, and they are gone when the application restarts.
 3. **Injecting.** The `InjectDebugbar` middleware adds one `<script type="module">` tag before the closing `</body>` of full HTML pages. It leaves everything else alone: Inertia JSON responses, HTML fragments without a `</body>`, JSON, compressed or streamed responses, and pages over 8 MB.
 4. **Showing.** The script fetches the profile and draws the bar inside a shadow root, so your page's CSS and the debugbar's can't affect each other. It then watches the page's `fetch` and `XMLHttpRequest` calls and reads `X-Request-Id` from each response to follow Inertia visits and AJAX requests.
+5. **Following redirects.** The browser follows a redirect without telling the page's scripts, so when a request answers with one, the middleware remembers its ID in a `laravel_debugbar_redirect` cookie that lasts a minute. The next request reports those IDs in an `X-Debugbar-Redirected-From` header and clears the cookie, and the bar adds the redirecting requests to the history. The cookie holds only request IDs, and the middleware ignores any value that isn't one.
 
 The interface is plain JavaScript and CSS (ES modules, no framework, no build step), served from the crate with `laravel::embed!`.
 
@@ -141,7 +142,6 @@ The debugbar shows SQL, cache keys, log messages and their fields, and the URLs 
 
 - **SQL without values.** Queries show `?` placeholders where their bound values go, because Laravel for Rust records queries without them.
 - **Requests made before the bar starts.** The bar starts once the page has loaded, so an Inertia request fired while the page is starting (such as one for deferred props) is not in the history.
-- **Redirects.** For a request that redirects, the history shows the request it landed on, not the one that redirected.
 - **Work in other processes.** Jobs sent to a queue worker run in that worker, not in the request, so they don't appear.
 - **One process.** Profiles are kept in the memory of the process that served the request. That suits `laravel serve`; behind several processes, the bar may ask the wrong one for a profile.
 
