@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-debug-bar"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.99"
 description = "A debugbar for Laravel for Rust: queries, cache, timeline, logs, and more for each request in local development."
@@ -12,7 +12,7 @@ categories = ["development-tools::debugging", "development-tools::profiling", "w
 include = ["src/**", "public/**", "Cargo.toml", "README.md", "LICENSE"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust = { version = ">=0.2, <0.4", default-features = false }
 serde = { version = "1", features = ["derive", "rc"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }

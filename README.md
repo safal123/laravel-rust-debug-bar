@@ -32,7 +32,7 @@ Application::configure()
 
 That's all. Start your application with `laravel serve` (or `cargo run -- serve`) and open any page: the bar appears at the bottom.
 
-**Requirements:** `laravel-rust` 0.3, Rust 1.99, and a current browser (Chrome or Edge 123+, Safari 17.5+, Firefox 120+).
+**Requirements:** `laravel-rust` 0.2 or 0.3, Rust 1.99, and a current browser (Chrome or Edge 123+, Safari 17.5+, Firefox 120+).
 
 ## When it is on
 
