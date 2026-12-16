@@ -8,6 +8,8 @@
 .debugbar {
     color-scheme: light dark;
     --surface: light-dark(#ffffff, #191919);
+    /* The bar sits on top of the page, so it is set a shade apart from a plain white or black one. */
+    --bar: light-dark(#f3f3f3, #222222);
     --plane: light-dark(#f9f9f9, #0b0b0b);
     --ink: light-dark(#191919, #efefef);
     --ink-2: light-dark(#666666, #9c9c9c);
@@ -82,7 +84,7 @@ code {
     display: flex;
     align-items: stretch;
     height: 32px;
-    background: var(--surface);
+    background: var(--bar);
     border-top: 1px solid var(--border);
     box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
 }
@@ -327,7 +329,7 @@ code {
     gap: 6px;
     padding: 6px 10px;
     border-radius: 8px;
-    background: var(--surface);
+    background: var(--bar);
     border: 1px solid var(--border);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
     font-weight: 600;

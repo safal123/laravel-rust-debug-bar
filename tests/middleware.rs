@@ -6,6 +6,7 @@ use laravel::view::Html;
 use laravel_rust_debug_bar::InjectDebugbar;
 
 const PAGE: &str = "<!DOCTYPE html><html><head><title>Orders</title></head><body><h1>Orders</h1></body></html>";
+const APP_PAGE: &str = r#"<!DOCTYPE html><html><head><meta charset="utf-8"><title>App</title><script type="module" src="/build/app.js"></script></head><body><div id="app"></div><script>window.ready = true;</script></body></html>"#;
 
 fn with_pages(builder: ApplicationBuilder) -> ApplicationBuilder {
     builder.with_routing(|routing, _| {
@@ -17,6 +18,7 @@ fn with_pages(builder: ApplicationBuilder) -> ApplicationBuilder {
             route.get("/quoted", async || {
                 Html::raw("<html><body><script>const end = '</body>';</script><p>Done</p></body></html>")
             });
+            route.get("/app", async || Html::raw(APP_PAGE));
             route.get("/fragment", async || Html::raw("<li>Order 7</li>"));
             route.get("/orders.json", async || Json(json!({ "orders": [] })));
             route.post("/orders", async || Redirect::to("/orders"));
@@ -49,23 +51,33 @@ fn disabled() -> Application {
 }
 
 #[laravel::test(app = create)]
-async fn it_adds_the_debugbar_to_the_end_of_html_pages(app: Application) {
+async fn it_adds_the_debugbar_to_the_head_of_html_pages(app: Application) {
     let response = app.get("/orders").await;
     let id = response.header("x-request-id").expect("a request ID").to_string();
 
     response
         .assert_ok()
         .assert_see_in_order(&[
-            "<h1>Orders</h1>",
+            "<title>Orders</title>",
             "<script type=\"module\" src=\"",
             "/vendor/debugbar/debugbar.js?id=",
             &format!("data-request-id=\"{id}\""),
             "/_debugbar/requests",
             "/vendor/debugbar/debugbar.css?id=",
             "data-ignore=\"/_debugbar,/vendor/debugbar\"",
-            "</script></body></html>",
+            "</script></head><body><h1>Orders</h1>",
         ])
         .assert_dont_see("<link");
+}
+
+#[laravel::test(app = create)]
+async fn the_debugbar_runs_before_the_pages_own_scripts(app: Application) {
+    app.get("/app").await.assert_see_in_order(&[
+        "<meta charset=\"utf-8\"><title>App</title>",
+        "data-debugbar",
+        "<script type=\"module\" src=\"/build/app.js\">",
+        "</head>",
+    ]);
 }
 
 #[laravel::test(app = create)]
@@ -80,7 +92,7 @@ async fn the_page_keeps_a_correct_length(app: Application) {
 }
 
 #[laravel::test(app = create)]
-async fn it_finds_the_closing_body_tag_in_any_case(app: Application) {
+async fn a_page_without_a_head_gets_it_before_the_closing_body_tag_in_any_case(app: Application) {
     app.get("/shouting")
         .await
         .assert_see_in_order(&["<H1>Orders</H1>", "data-debugbar", "</BODY>"]);

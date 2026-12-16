@@ -1,6 +1,6 @@
 [package]
 name = "laravel-rust-debug-bar"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.99"
 description = "A debugbar for Laravel for Rust: queries, cache, timeline, logs, and more for each request in local development."

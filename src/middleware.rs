@@ -19,7 +19,7 @@ const REDIRECTED_FROM_HEADER: &str = "x-debugbar-redirected-from";
 /// A chain longer than this is a redirect loop; only its latest requests are kept.
 const MAX_REDIRECTS: usize = 5;
 
-/// Adds the debugbar's script to the end of every full HTML page, and links redirects to the
+/// Adds the debugbar's script to every full HTML page, and links redirects to the
 /// request they led to so the debugbar can show a form submission along with the page after it.
 ///
 /// Inertia visits after the first page load, JSON, redirects, fragments without a `</body>`, and
@@ -111,6 +111,21 @@ fn is_full_page(response: &Response) -> bool {
     has_body && is_html && is_buffered && !headers.contains_key(header::CONTENT_ENCODING)
 }
 
+/// Where the script goes in a full page: before the page's own first script in `<head>`, so it
+/// runs first and sees the requests the page makes while starting, such as Inertia's deferred
+/// props. Module scripts run in the order they appear. A page without a `<head>` gets it before
+/// its last `</body>`, and a fragment without a `</body>` gets none.
+fn script_position(page: &str) -> Option<usize> {
+    let lowercase = page.to_ascii_lowercase();
+    let body_end = lowercase.rfind("</body>")?;
+
+    let Some(head_end) = lowercase.find("</head>").filter(|&end| end < body_end) else {
+        return Some(body_end);
+    };
+
+    Some(lowercase[..head_end].find("<script").unwrap_or(head_end))
+}
+
 async fn inject(response: Response, tag: &str) -> laravel::Result<Response> {
     let (mut parts, body) = response.into_http().into_parts();
     let bytes = to_bytes(body, MAX_PAGE_BYTES as usize)
@@ -126,14 +141,14 @@ async fn inject(response: Response, tag: &str) -> laravel::Result<Response> {
             )));
         }
     };
-    let Some(end) = page.to_ascii_lowercase().rfind("</body>") else {
+    let Some(at) = script_position(&page) else {
         return Ok(Response::from_http(http::Response::from_parts(parts, Body::from(page))));
     };
 
     let mut injected = String::with_capacity(page.len() + 512);
-    injected.push_str(&page[..end]);
+    injected.push_str(&page[..at]);
     injected.push_str(tag);
-    injected.push_str(&page[end..]);
+    injected.push_str(&page[at..]);
 
     parts.headers.remove(header::CONTENT_LENGTH);
     parts.headers.remove(header::ETAG);
