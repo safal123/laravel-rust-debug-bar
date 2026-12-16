@@ -9,7 +9,7 @@ readme = "README.md"
 repository = "https://github.com/safal123/laravel-rust-debug-bar"
 keywords = ["laravel", "debugbar", "profiler", "inertia", "debugging"]
 categories = ["development-tools::debugging", "development-tools::profiling", "web-programming"]
-include = ["src/**", "public/**", "Cargo.toml", "README.md", "LICENSE"]
+include = ["src/**", "public/**", "Cargo.toml", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [dependencies]
 backtrace = "0.3"
